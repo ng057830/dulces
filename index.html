@@ -1,0 +1,382 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Reparto equitativo de dulces</title>
+  <style>
+    :root{ --bg:#0b1220; --card:#111a2b; --muted:#8ea0bd; --text:#eaf0ff; --pill:#1f2a44; }
+    *{box-sizing:border-box}
+    body{margin:0;font-family:system-ui,-apple-system,Segoe UI,Roboto,Ubuntu,Helvetica,Arial,sans-serif;background:linear-gradient(120deg,#0b1220,#0f172a);color:var(--text)}
+    .wrap{max-width:1100px;margin:24px auto;padding:0 16px}
+    .title{display:flex;align-items:center;gap:12px;flex-wrap:wrap}
+    h1{font-size:clamp(22px,3vw,30px);margin:0}
+    .card{background:var(--card);border:1px solid #22304a;border-radius:18px;box-shadow:0 10px 30px rgba(0,0,0,.35);padding:16px}
+    .grid{display:grid;gap:16px}
+    .grid.cols-2{grid-template-columns:1fr 1fr}
+    @media (max-width:900px){.grid.cols-2{grid-template-columns:1fr}}
+    .pill{display:inline-flex;align-items:center;gap:8px;padding:8px 12px;border-radius:999px;background:var(--pill);border:1px solid #28385b;color:var(--text);font-weight:600}
+    .pill .dot{width:10px;height:10px;border-radius:50%}
+    .dot.m{background:#b45309}
+    .dot.i{background:#a855f7}
+    .dot.sc{background:#22c55e}
+    .dot.bb{background:#38bdf8}
+    .counts{display:flex;flex-wrap:wrap;gap:10px}
+    .muted{color:var(--muted)}
+    .row{display:flex;gap:10px;align-items:center;flex-wrap:wrap}
+    .btn{background:#1f2a44;color:#eaf0ff;border:1px solid #2a3b60;padding:10px 14px;border-radius:12px;cursor:pointer;font-weight:700}
+    .btn:hover{background:#243355}
+    .btn.alt{background:#0f1b34;border-color:#203052}
+    .btn.warn{background:#3a2a10;border-color:#6b4f1d;color:#f9e2af}
+    .btn.primary{background:#0f2a4a;border-color:#3b82f6;color:#dbeafe}
+    input[type="number"]{background:#0d172b;border:1px solid #293a5e;color:#eaf0ff;padding:10px 12px;border-radius:12px;width:120px}
+    .log{display:grid;gap:10px;margin-top:12px}
+    .log .entry{background:#0b1326;border:1px solid #22304a;border-radius:14px;padding:12px}
+    .entry h3{margin:0 0 6px 0;font-size:16px}
+    .chips{display:flex;gap:8px;flex-wrap:wrap}
+    .chip{padding:6px 10px;border-radius:999px;border:1px dashed #2a3a5f;background:#0e1a31;font-weight:700}
+    .mono{font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, "Liberation Mono", "Courier New", monospace}
+    .hr{height:1px;background:#22304a;margin:12px 0}
+    .note{font-size:13px;color:#94a3b8}
+    .editBox{margin-top:10px;border:1px dashed #2a3a5f;border-radius:12px;padding:10px;background:#0e1a31}
+    .editGrid{display:grid;grid-template-columns:repeat(5,1fr);gap:8px}
+    .editGrid .field{display:flex;flex-direction:column;gap:4px}
+    .editGrid label{font-size:12px;color:#9fb0cc}
+    .editActions{display:flex;gap:8px;margin-top:8px;flex-wrap:wrap}
+    .hidden{display:none!important}
+    .kbd{padding:.2em .45em;border:1px solid #334155;border-bottom-width:3px;border-radius:6px;background:#0f172a;font-weight:700}
+    .tests{display:grid;gap:8px}
+    .test-pass{color:#22c55e}
+    .test-fail{color:#ef4444}
+  </style>
+</head>
+<body>
+  <div class="wrap">
+    <div class="title">
+      <h1>Reparto equitativo de dulces</h1>
+      <span class="pill"><span class="dot m"></span> M (Minis)</span>
+      <span class="pill"><span class="dot i"></span> I (Ítalo)</span>
+      <span class="pill"><span class="dot sc"></span> SC (Super Coco)</span>
+      <span class="pill"><span class="dot bb"></span> BB (Big Benz)</span>
+    </div>
+
+    <div class="grid cols-2" style="margin-top:16px">
+      <div class="card">
+        <h2 style="margin:0 0 8px 0">Inventario y progreso</h2>
+        <div class="counts" id="counts"></div>
+        <div class="hr"></div>
+        <button class="btn" id="btnToggleEdit">Editar inventario actual</button>
+        <div id="editBox" class="editBox hidden">
+          <div class="editGrid">
+            <div class="field"><label for="editM">Minis (M)</label><input type="number" id="editM" min="0" /></div>
+            <div class="field"><label for="editI">Ítalos (I)</label><input type="number" id="editI" min="0" /></div>
+            <div class="field"><label for="editSC">Super Coco (SC)</label><input type="number" id="editSC" min="0" /></div>
+            <div class="field"><label for="editBB">Big Benz (BB)</label><input type="number" id="editBB" min="0" /></div>
+            <div class="field"><label for="editServed">Niños atendidos (opcional)</label><input type="number" id="editServed" min="0" /></div>
+          </div>
+          <div class="note" style="margin-top:6px">Al aplicar, se recalcula BONUS = quintas piezas posibles con el inventario actual y los niños restantes.</div>
+          <div class="editActions">
+            <button class="btn primary" id="btnApplyEdit">Aplicar inventario</button>
+            <button class="btn alt" id="btnCancelEdit">Cancelar</button>
+          </div>
+        </div>
+        <div class="row">
+          <div>
+            <div class="muted">Niños objetivo</div>
+            <div class="mono" id="kidsTarget"></div>
+          </div>
+          <div>
+            <div class="muted">Atendidos</div>
+            <div class="mono" id="kidsServed"></div>
+          </div>
+          <div>
+            <div class="muted">Restantes</div>
+            <div class="mono" id="kidsLeft"></div>
+          </div>
+          <div>
+            <div class="muted">Quintas piezas disponibles (BONUS)</div>
+            <div class="mono" id="bonusLeft"></div>
+          </div>
+        </div>
+        <div class="hr"></div>
+        <div class="row">
+          <button class="btn" id="btn4">Grupo de 4</button>
+          <button class="btn" id="btn5">Grupo de 5</button>
+          <button class="btn" id="btn6">Grupo de 6</button>
+          <span class="muted">o</span>
+          <input type="number" id="groupSize" placeholder="Tamaño" min="1" />
+          <button class="btn primary" id="btnProcess">Procesar grupo</button>
+        </div>
+        <div class="row" style="margin-top:8px">
+          <label style="display:flex;align-items:center;gap:8px"><input type="checkbox" id="chkEquitable" checked /> <span>Modo equitativo por grupo (calcula el máximo k piezas iguales por niño según el stock actual)</span></label>
+        </div>
+        <div class="row" style="margin-top:10px">
+          <button class="btn alt" id="btnUndo">Deshacer último grupo</button>
+          <button class="btn warn" id="btnReset">Reiniciar todo</button>
+        </div>
+        <div class="note" style="margin-top:10px">Tip: usa el botón de tamaño del grupo para velocidad. El algoritmo mantiene igualdad dentro de cada grupo y balancea inventario automáticamente.</div>
+      </div>
+
+      <div class="card">
+        <h2 style="margin:0 0 8px 0">Registro de grupos</h2>
+        <div id="log" class="log"></div>
+      </div>
+    </div>
+
+    <div class="card" style="margin-top:16px">
+      <h2 style="margin:0 0 8px 0">Cómo decide el reparto</h2>
+      <ol style="margin:6px 0 0 18px;line-height:1.5">
+        <li>Base de dos piezas por niño: idealmente 1 SC y 1 BB. Si faltara alguno, se sustituye por otro tipo disponible de forma uniforme.</li>
+        <li>Tercera pieza (chocolate del grupo): se usa M si alcanza para todo el grupo; si no, se usa I. Si no hubiera chocolates, se elige el tipo con más stock.</li>
+        <li>Cuarta pieza (idéntica por grupo): alterna SC y BB por grupo; si no alcanza, usa el otro; si ninguno alcanza, usa I o M para todo el grupo.</li>
+        <li>Quinta pieza (BONUS): si el BONUS es mayor o igual al tamaño del grupo, se da una quinta pieza a todos; alterna SC y BB por grupo, con sustituciones si falta stock.</li>
+      </ol>
+      <div class="note">Objetivo global: hasta 30 niños, intentando agotar M=20, I=24, SC=50, BB=50 sin quedarte corto en medio de un grupo. Si llegan menos de 30, se prioriza igualdad en grupo y equilibrio de stock.</div>
+    </div>
+
+    <div class="card" style="margin-top:16px">
+      <h2 style="margin:0 0 8px 0">Pruebas automáticas</h2>
+      <div class="row">
+        <button class="btn" id="btnRunTests">Ejecutar tests</button>
+        <span class="muted">(se registran abajo los resultados)</span>
+      </div>
+      <div id="tests" class="tests" style="margin-top:10px"></div>
+      <div class="note" style="margin-top:8px">Los tests validan que no haya consumos negativos, que el plan equitativo encuentre el máximo k posible, y que ediciones manuales no rompan el estado.</div>
+    </div>
+  </div>
+
+<script>
+(() => {
+  // ----- Estado -----
+  const initialState = () => ({
+    M: 20, I: 24, SC: 50, BB: 50,
+    kidsTarget: 30,
+    kidsServed: 0,
+    bonus: 24,
+    groupCount: 0,
+    alt4: 'SC',
+    alt5: 'SC',
+    history: []
+  });
+  let S = initialState();
+
+  // ----- UI helpers -----
+  const $ = function(sel){ return document.querySelector(sel); };
+  const countsEl = $('#counts');
+  const logEl = $('#log');
+  const testsEl = $('#tests');
+
+  function fmtNum(n){ return new Intl.NumberFormat('es-CO').format(n); }
+  function pill(label, n, cls){
+    return '<span class="pill"><span class="dot ' + cls + '"></span>' + label + ': <span class="mono">' + fmtNum(n) + '</span></span>';
+  }
+  function renderCounts(){
+    $('#kidsTarget').textContent = fmtNum(S.kidsTarget);
+    $('#kidsServed').textContent = fmtNum(S.kidsServed);
+    $('#kidsLeft').textContent   = fmtNum(Math.max(S.kidsTarget - S.kidsServed, 0));
+    $('#bonusLeft').textContent  = fmtNum(S.bonus);
+    countsEl.innerHTML = pill('M (Minis)', S.M, 'm') + pill('I (Ítalo)', S.I, 'i') + pill('SC (Super Coco)', S.SC, 'sc') + pill('BB (Big Benz)', S.BB, 'bb');
+  }
+  function addLog(entry){
+    const groupNo = entry.groupNo;
+    const size = entry.size;
+    const perChild = entry.perChild;
+    const used = entry.used;
+    const notes = entry.notes || '';
+    var chips = '';
+    for (var c=0;c<perChild.length;c++){ chips += '<span class="chip">' + perChild[c] + '</span>'; }
+    var usedTxtParts = [];
+    ['M','I','SC','BB'].forEach(function(k){ if (used[k] > 0) usedTxtParts.push(k + '×' + used[k]); });
+    var usedTxt = usedTxtParts.join(' · ');
+    const node = document.createElement('div');
+    node.className = 'entry';
+    var notesHTML = notes ? '<div class="note" style="margin-top:6px">' + notes + '</div>' : '';
+    node.innerHTML = '<h3>Grupo ' + groupNo + ' · <span class="muted">' + size + ' niño(s)</span></h3>' +
+                     '<div class="chips">' + chips + '</div>' +
+                     '<div class="muted" style="margin-top:6px">Consumo: <span class="mono">' + (usedTxt || '—') + '</span></div>' +
+                     notesHTML;
+    logEl.prepend(node);
+  }
+
+  // ----- Lógica de reparto -----
+  function ensureStock(type, g){ return S[type] >= g; }
+  function consume(type, g){ S[type] -= g; }
+
+  function chooseBasePair(g){
+    if (S.SC >= g && S.BB >= g) return ['SC','BB'];
+    var types = ['SC','BB','I','M'].sort(function(a,b){ return S[b]-S[a]; });
+    var a=null, b=null;
+    for (var ti=0; ti<types.length; ti++){ var t = types[ti]; if (S[t] >= g){ a=t; break; } }
+    for (var tj=0; tj<types.length; tj++){ var u = types[tj]; if (u!==a && S[u] >= g){ b=u; break; } }
+    if (a && b) return [a,b];
+    if (a && S[a] >= 2*g) return [a,a];
+    throw new Error('Stock insuficiente para la base del grupo.');
+  }
+
+  function chooseThird(g){
+    if (S.M >= g) return 'M';
+    if (S.I >= g) return 'I';
+    var entries = [['SC',S.SC],['BB',S.BB],['I',S.I],['M',S.M]].sort(function(a,b){ return b[1]-a[1]; });
+    for (var k=0;k<entries.length;k++){ if (entries[k][1] >= g) return entries[k][0]; }
+    throw new Error('Stock insuficiente para la tercera pieza.');
+  }
+
+  function chooseFourth(g){
+    var pref = S.alt4; var other = pref === 'SC' ? 'BB' : 'SC';
+    if (ensureStock(pref,g)) { S.alt4 = other; return pref; }
+    if (ensureStock(other,g)) { S.alt4 = pref; return other; }
+    if (S.I >= g) return 'I';
+    if (S.M >= g) return 'M';
+    var any = ['SC','BB','I','M'].find(function(t){ return ensureStock(t,g); });
+    if (!any) throw new Error('Stock insuficiente para la cuarta pieza.');
+    return any;
+  }
+
+  function chooseFifth(g){
+    if (S.bonus < g) return null;
+    var pref = S.alt5; var other = pref === 'SC' ? 'BB' : 'SC';
+    var chosen = null;
+    if (ensureStock(pref,g)) chosen = pref;
+    else if (ensureStock(other,g)) chosen = other;
+    else if (S.I >= g) chosen = 'I';
+    else if (S.M >= g) chosen = 'M';
+    else return null;
+    S.alt5 = other; return chosen;
+  }
+
+  // Plan equitativo por grupo: intenta máximo k piezas iguales por niño
+  function compareTuple(a,b){ for (var i=0;i<a.length;i++){ if (a[i]!==b[i]) return a[i]>b[i]?1:-1; } return 0; }
+  function planFairPack(g, maxK){
+    if (!maxK) maxK = 5;
+    var best=null, bestScore=null;
+    var maxTry = Math.min(maxK,5);
+    for (var k=maxTry; k>=1; k--){
+      var maxM = Math.min(Math.floor(S.M/g), k);
+      for (var m=0; m<=maxM; m++){
+        var maxI = Math.min(Math.floor(S.I/g), k-m);
+        for (var i=0; i<=maxI; i++){
+          var maxSC = Math.min(Math.floor(S.SC/g), k-m-i);
+          for (var sc=0; sc<=maxSC; sc++){
+            var bb = k - m - i - sc;
+            if (bb < 0) continue;
+            if (bb <= Math.floor(S.BB/g)){
+              var hasChoco = (m+i)>0 ? 1:0;
+              var hasBothHard = (sc>0 && bb>0) ? 1:0;
+              var chocoVar = (m>0 ? 1:0) + (i>0 ? 1:0);
+              var variety = (m>0 ? 1:0) + (i>0 ? 1:0) + (sc>0 ? 1:0) + (bb>0 ? 1:0);
+              var balanceHard = -Math.abs(sc-bb);
+              var score = [k, hasBothHard, hasChoco, chocoVar, m+i, variety, balanceHard];
+              if (!best || compareTuple(score,bestScore)>0){ best={k:k,m:m,i:i,sc:sc,bb:bb}; bestScore=score; }
+            }
+          }
+        }
+      }
+      if (best) break;
+    }
+    return best;
+  }
+
+  function processGroup(size){
+    var g = Number(size);
+    if (!Number.isFinite(g) || g<=0) { alert('Ingresa un tamaño de grupo válido.'); return; }
+
+    var snapshot = JSON.parse(JSON.stringify(S));
+    var used = {M:0,I:0,SC:0,BB:0};
+    var perChild = [];
+    var notes = '';
+
+    try {
+      if (document.getElementById('chkEquitable').checked){
+        var plan = planFairPack(g, 5);
+        if (!plan) throw new Error('Stock insuficiente incluso para dar 1 pieza por niño en este grupo.');
+        var map = [['M',plan.m],['I',plan.i],['SC',plan.sc],['BB',plan.bb]];
+        for (var mi=0; mi<map.length; mi++){
+          var t = map[mi][0]; var c = map[mi][1];
+          if (c>0){ consume(t, c*g); used[t]+=c*g; for (var r=0;r<c;r++){ perChild.push(t); } }
+        }
+        notes += 'Modo equitativo: ' + plan.k + ' pieza(s) por niño.';
+      } else {
+        var bp = chooseBasePair(g);
+        var t1 = bp[0], t2 = bp[1];
+        consume(t1,g); used[t1]+=g; consume(t2,g); used[t2]+=g; perChild.push(t1,t2);
+        if (!((t1==='SC' && t2==='BB')||(t1==='BB' && t2==='SC'))){ notes += 'Base ajustada por stock. '; }
+        var t3 = chooseThird(g); consume(t3,g); used[t3]+=g; perChild.push(t3);
+        var t4 = chooseFourth(g); consume(t4,g); used[t4]+=g; perChild.push(t4);
+        var t5 = chooseFifth(g);
+        if (t5){ consume(t5,g); used[t5]+=g; perChild.push(t5); S.bonus -= g; notes += ' Quinta pieza por BONUS.'; }
+      }
+      S.kidsServed += g; S.groupCount += 1;
+      addLog({ groupNo: S.groupCount, size: g, perChild: perChild, used: used, notes: notes });
+      S.history.push({ snapshot: snapshot, logHTML: logEl.firstElementChild ? logEl.firstElementChild.outerHTML : '' });
+      renderCounts();
+    } catch(err){ alert(err.message || String(err)); }
+  }
+
+  function undo(){
+    var last = S.history.pop();
+    if (!last){ alert('Nada para deshacer.'); return; }
+    S = last.snapshot;
+    if (logEl.firstElementChild) logEl.removeChild(logEl.firstElementChild);
+    renderCounts();
+  }
+
+  function resetAll(){
+    if (!confirm('Reiniciar inventario y registro?')) return;
+    S = initialState();
+    logEl.innerHTML = '';
+    testsEl.innerHTML = '';
+    renderCounts();
+  }
+
+  function recalcBonusAuto(){
+    var kidsLeft = Math.max(S.kidsTarget - S.kidsServed, 0);
+    var total = S.M + S.I + S.SC + S.BB;
+    S.bonus = Math.max(0, Math.min(total - 4*kidsLeft, kidsLeft));
+  }
+  function addManualLog(){
+    var used = {M:0,I:0,SC:0,BB:0};
+    var perChild = [];
+    var notes = 'Ajuste manual · Stock ahora M=' + S.M + ', I=' + S.I + ', SC=' + S.SC + ', BB=' + S.BB + '. BONUS recalculado: ' + S.bonus + '.';
+    addLog({ groupNo: '—', size: 0, perChild: perChild, used: used, notes: notes });
+  }
+
+  // ----- Tests -----
+  function testLog(msg, ok){
+    var div = document.createElement('div'); div.className = ok ? 'test-pass' : 'test-fail';
+    div.textContent = (ok?'✓ ':'✗ ') + msg; testsEl.appendChild(div);
+  }
+  function runTests(){
+    testsEl.innerHTML = '';
+    var T1 = initialState(); S = T1; var p1 = planFairPack(6,5); testLog('Con inventario inicial y grupo 6, plan encuentra k=5', !!p1 && p1.k===5);
+    var T2 = initialState(); T2.M=2; T2.I=0; T2.SC=2; T2.BB=0; S=T2; var p2 = planFairPack(4,5); testLog('Con M=2, SC=2 y grupo 4, plan k=1', !!p2 && p2.k===1);
+    var T3 = initialState(); S=T3; processGroup(4); var ok3 = (S.M>=0 && S.I>=0 && S.SC>=0 && S.BB>=0); testLog('Tras procesar un grupo no hay negativos', ok3);
+    var T4 = initialState(); S=T4; S.M=5; S.I=7; S.SC=8; S.BB=9; S.kidsServed=12; recalcBonusAuto();
+    var kidsLeft2 = 30-12; var total2 = 5+7+8+9; var expected = Math.max(0, Math.min(total2 - 4*kidsLeft2, kidsLeft2));
+    testLog('BONUS = max(0, min(total-4*restantes, restantes))', S.bonus===expected);
+  }
+
+  // ----- Eventos -----
+  $('#btn4').addEventListener('click', function(){ processGroup(4); });
+  $('#btn5').addEventListener('click', function(){ processGroup(5); });
+  $('#btn6').addEventListener('click', function(){ processGroup(6); });
+  $('#btnProcess').addEventListener('click', function(){ var v = $('#groupSize').value; processGroup(v); $('#groupSize').value=''; });
+  $('#btnUndo').addEventListener('click', undo);
+  $('#btnReset').addEventListener('click', resetAll);
+  $('#btnRunTests').addEventListener('click', runTests);
+  $('#btnToggleEdit').addEventListener('click', function(){ var box = $('#editBox'); box.classList.toggle('hidden'); if (!box.classList.contains('hidden')){ $('#editM').value=S.M; $('#editI').value=S.I; $('#editSC').value=S.SC; $('#editBB').value=S.BB; $('#editServed').value=S.kidsServed; } });
+  $('#btnApplyEdit').addEventListener('click', function(){
+    var snapshot = JSON.parse(JSON.stringify(S));
+    function val(id){ var x = Number(document.getElementById(id).value); return (Number.isFinite(x) && x>=0) ? Math.floor(x) : null; }
+    var m=val('editM'), i=val('editI'), sc=val('editSC'), bb=val('editBB'), ks=val('editServed');
+    if (m===null || i===null || sc===null || bb===null) { alert('Completa M, I, SC y BB con números válidos.'); return; }
+    S.M=m; S.I=i; S.SC=sc; S.BB=bb; if (ks!==null){ S.kidsServed=Math.max(0, Math.min(ks, S.kidsTarget)); }
+    recalcBonusAuto(); S.history.push({ snapshot: snapshot, logHTML: logEl.firstElementChild ? logEl.firstElementChild.outerHTML : '' }); addManualLog(); renderCounts(); $('#editBox').classList.add('hidden');
+  });
+  $('#btnCancelEdit').addEventListener('click', function(){ $('#editBox').classList.add('hidden'); });
+
+  // Init
+  renderCounts();
+})();
+</script>
+</body>
+</html>
